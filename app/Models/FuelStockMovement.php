@@ -68,4 +68,9 @@ class FuelStockMovement extends Model
     {
         return $this->belongsTo(self::class, 'related_movement_id');
     }
+
+    public function fuelDelivery(): BelongsTo
+    {
+        return $this->belongsTo(FuelDelivery::class);
+    }
 }

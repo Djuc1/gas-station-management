@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class FuelDelivery extends Model
 {
@@ -72,5 +73,10 @@ class FuelDelivery extends Model
     public function rejector(): BelongsTo
     {
         return $this->belongsTo(User::class, 'rejected_by');
+    }
+
+    public function stockMovement(): HasOne
+    {
+        return $this->hasOne(FuelStockMovement::class);
     }
 }

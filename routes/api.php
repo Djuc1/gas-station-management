@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\FuelProductController;
 use App\Http\Controllers\Api\StorageTankController;
 use App\Http\Controllers\Api\FuelStockMovementController;
 use App\Http\Controllers\Api\SupplierController;
+use App\Http\Controllers\Api\FuelDeliveryController;
 
 
 /*
@@ -184,5 +185,28 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/{supplier}', 'update')->whereNumber('supplier');
         Route::patch('/{supplier}/deactivate', 'deactivate')->whereNumber('supplier');
     });
+
+        /*
+    |--------------------------------------------------------------------------
+    | Fuel Deliveries
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('fuel-deliveries')
+        ->controller(FuelDeliveryController::class)
+        ->group(function () {
+            Route::get('/', 'index');
+
+            Route::post('/', 'store');
+
+            Route::get('/{fuelDelivery}', 'show')
+                ->whereNumber('fuelDelivery');
+
+            Route::patch('/{fuelDelivery}/approve', 'approve')
+                ->whereNumber('fuelDelivery');
+
+            Route::patch('/{fuelDelivery}/reject', 'reject')
+                ->whereNumber('fuelDelivery');
+        });
 
 });
