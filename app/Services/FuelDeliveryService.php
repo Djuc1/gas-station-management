@@ -5,11 +5,11 @@ namespace App\Services;
 use App\Models\Company;
 use App\Models\FuelDelivery;
 use App\Models\FuelProduct;
-use App\Models\FuelStockMovement;
 use App\Models\Station;
 use App\Models\StorageTank;
 use App\Models\Supplier;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -21,10 +21,8 @@ class FuelDeliveryService
      *
      * This operation does not modify tank stock.
      */
-    public function createPending(
-        array $data,
-        User $createdBy
-    ): FuelDelivery {
+    public function createPending(array $data, User $createdBy): FuelDelivery
+    {
         if (! $createdBy->can('deliveries.create')) {
             abort(403, 'You are not authorized to create fuel deliveries.');
         }
@@ -43,166 +41,181 @@ class FuelDeliveryService
             ? (int) $data['company_id']
             : (int) $createdBy->company_id;
 
-        return DB::transaction(function () use (
-            $data,
-            $createdBy,
-            $isSuperAdmin,
-            $companyId
-        ) {
-            $company = Company::query()
-                ->whereKey($companyId)
-                ->where('status', 'active')
-                ->first();
-
-            if (! $company) {
-                throw ValidationException::withMessages([
-                    'company_id' => 'The selected company does not exist or is inactive.',
-                ]);
-            }
-
-            $stationQuery = Station::query()
-                ->whereKey($data['station_id'])
-                ->where('company_id', $companyId)
-                ->where('status', 'active');
-
-            if (! $isSuperAdmin) {
-                $stationQuery->whereIn(
-                    'stations.id',
-                    $createdBy->stations()->select('stations.id')
-                );
-            }
-
-            $station = $stationQuery->first();
-
-            if (! $station) {
-                throw ValidationException::withMessages([
-                    'station_id' => 'The selected station is inactive, inaccessible, or does not belong to this company.',
-                ]);
-            }
-
-            $supplier = Supplier::query()
-                ->whereKey($data['supplier_id'])
-                ->where('company_id', $companyId)
-                ->where('status', 'active')
-                ->first();
-
-            if (! $supplier) {
-                throw ValidationException::withMessages([
-                    'supplier_id' => 'The selected supplier is inactive or does not belong to this company.',
-                ]);
-            }
-
-            $fuelProduct = FuelProduct::query()
-                ->whereKey($data['fuel_product_id'])
-                ->where('company_id', $companyId)
-                ->where('status', 'active')
-                ->first();
-
-            if (! $fuelProduct) {
-                throw ValidationException::withMessages([
-                    'fuel_product_id' => 'The selected fuel product is inactive or does not belong to this company.',
-                ]);
-            }
-
-            $tank = StorageTank::query()
-                ->whereKey($data['storage_tank_id'])
-                ->where('company_id', $companyId)
-                ->where('station_id', $station->id)
-                ->where('fuel_product_id', $fuelProduct->id)
-                ->where('status', 'active')
-                ->first();
-
-            if (! $tank) {
-                throw ValidationException::withMessages([
-                    'storage_tank_id' => 'The selected tank is inactive or does not match the selected station, company, and fuel product.',
-                ]);
-            }
-
-            $invoiceNumber = trim($data['invoice_number']);
-
-            $invoiceExists = FuelDelivery::query()
-                ->where('company_id', $companyId)
-                ->where('invoice_number', $invoiceNumber)
-                ->exists();
-
-            if ($invoiceExists) {
-                throw ValidationException::withMessages([
-                    'invoice_number' => 'This invoice number has already been recorded for this company.',
-                ]);
-            }
-
-            $quantityMilliLitres = $this->toMilliLitres(
-                $data['quantity_litres']
-            );
-
-            $unitPriceCents = $this->toCents(
-                $data['unit_price']
-            );
-
-            if ($quantityMilliLitres <= 0) {
-                throw ValidationException::withMessages([
-                    'quantity_litres' => 'Delivery quantity must be greater than zero.',
-                ]);
-            }
-
-            if ($unitPriceCents <= 0) {
-                throw ValidationException::withMessages([
-                    'unit_price' => 'Unit price must be greater than zero.',
-                ]);
-            }
-
-            if (
-                $quantityMilliLitres >
-                intdiv(PHP_INT_MAX, $unitPriceCents)
+        try {
+            return DB::transaction(function () use (
+                $data,
+                $createdBy,
+                $isSuperAdmin,
+                $companyId
             ) {
-                throw ValidationException::withMessages([
-                    'unit_price' => 'The calculated delivery cost exceeds the supported range.',
+                $company = Company::query()
+                    ->whereKey($companyId)
+                    ->where('status', 'active')
+                    ->first();
+
+                if (! $company) {
+                    throw ValidationException::withMessages([
+                        'company_id' => 'The selected company does not exist or is inactive.',
+                    ]);
+                }
+
+                $stationQuery = Station::query()
+                    ->whereKey($data['station_id'])
+                    ->where('company_id', $companyId)
+                    ->where('status', 'active');
+
+                if (! $isSuperAdmin) {
+                    $stationQuery->whereIn(
+                        'stations.id',
+                        $createdBy->stations()->select('stations.id')
+                    );
+                }
+
+                $station = $stationQuery->first();
+
+                if (! $station) {
+                    throw ValidationException::withMessages([
+                        'station_id' => 'The selected station is inactive, inaccessible, or does not belong to this company.',
+                    ]);
+                }
+
+                $supplier = Supplier::query()
+                    ->whereKey($data['supplier_id'])
+                    ->where('company_id', $companyId)
+                    ->where('status', 'active')
+                    ->first();
+
+                if (! $supplier) {
+                    throw ValidationException::withMessages([
+                        'supplier_id' => 'The selected supplier is inactive or does not belong to this company.',
+                    ]);
+                }
+
+                $fuelProduct = FuelProduct::query()
+                    ->whereKey($data['fuel_product_id'])
+                    ->where('company_id', $companyId)
+                    ->where('status', 'active')
+                    ->first();
+
+                if (! $fuelProduct) {
+                    throw ValidationException::withMessages([
+                        'fuel_product_id' => 'The selected fuel product is inactive or does not belong to this company.',
+                    ]);
+                }
+
+                $tank = StorageTank::query()
+                    ->whereKey($data['storage_tank_id'])
+                    ->where('company_id', $companyId)
+                    ->where('station_id', $station->id)
+                    ->where('fuel_product_id', $fuelProduct->id)
+                    ->where('status', 'active')
+                    ->first();
+
+                if (! $tank) {
+                    throw ValidationException::withMessages([
+                        'storage_tank_id' => 'The selected tank is inactive or does not match the selected station, company, and fuel product.',
+                    ]);
+                }
+
+                $invoiceNumber = trim($data['invoice_number']);
+
+                $invoiceExists = FuelDelivery::query()
+                    ->where('company_id', $companyId)
+                    ->where('invoice_number', $invoiceNumber)
+                    ->exists();
+
+                if ($invoiceExists) {
+                    throw ValidationException::withMessages([
+                        'invoice_number' => 'This invoice number has already been recorded for this company.',
+                    ]);
+                }
+
+                $quantityMilliLitres = $this->toMilliLitres(
+                    $data['quantity_litres']
+                );
+
+                $unitPriceCents = $this->toCents(
+                    $data['unit_price']
+                );
+
+                if ($quantityMilliLitres <= 0) {
+                    throw ValidationException::withMessages([
+                        'quantity_litres' => 'Delivery quantity must be greater than zero.',
+                    ]);
+                }
+
+                if ($unitPriceCents <= 0) {
+                    throw ValidationException::withMessages([
+                        'unit_price' => 'Unit price must be greater than zero.',
+                    ]);
+                }
+
+                if (
+                    $quantityMilliLitres >
+                    intdiv(PHP_INT_MAX, $unitPriceCents)
+                ) {
+                    throw ValidationException::withMessages([
+                        'unit_price' => 'The calculated delivery cost exceeds the supported range.',
+                    ]);
+                }
+
+                $costProduct = $quantityMilliLitres * $unitPriceCents;
+
+                $totalCostCents = intdiv($costProduct, 1000)
+                    + (($costProduct % 1000) >= 500 ? 1 : 0);
+
+                if ($totalCostCents > 9_999_999_999_999_999) {
+                    throw ValidationException::withMessages([
+                        'unit_price' => 'The calculated delivery cost exceeds the database column limit.',
+                    ]);
+                }
+
+                $totalCost = $this->fromCents($totalCostCents);
+
+                $delivery = new FuelDelivery([
+                    'company_id' => $companyId,
+                    'station_id' => $station->id,
+                    'supplier_id' => $supplier->id,
+                    'storage_tank_id' => $tank->id,
+                    'fuel_product_id' => $fuelProduct->id,
+                    'reference' => 'FD-'.Str::uuid(),
+                    'invoice_number' => $invoiceNumber,
+                    'quantity_litres' => $this->fromMilliLitres(
+                        $quantityMilliLitres
+                    ),
+                    'unit_price' => $this->fromCents($unitPriceCents),
+                    'total_cost' => $totalCost,
+                    'delivered_at' => $data['delivered_at'],
+                    'notes' => $data['notes'] ?? null,
                 ]);
+
+                $delivery->created_by = $createdBy->id;
+                $delivery->status = 'pending';
+                $delivery->save();
+
+                return $delivery->load([
+                    'company:id,name',
+                    'station:id,name,code',
+                    'supplier:id,name,code',
+                    'storageTank:id,name,code',
+                    'fuelProduct:id,name,code',
+                    'creator:id,name',
+                ]);
+            }, 3);
+        } catch (UniqueConstraintViolationException $exception) {
+            $databaseMessage = $exception->errorInfo[2] ?? '';
+
+            if (! str_contains(
+                $databaseMessage,
+                'fuel_deliveries_company_invoice_unique'
+            )) {
+                throw $exception;
             }
 
-            $costProduct = $quantityMilliLitres * $unitPriceCents;
-
-            $totalCostCents = intdiv($costProduct, 1000)
-                + (($costProduct % 1000) >= 500 ? 1 : 0);
-
-            if ($totalCostCents > 9_999_999_999_999_999) {
-                throw ValidationException::withMessages([
-                    'unit_price' => 'The calculated delivery cost exceeds the database column limit.',
-                ]);
-            }
-
-            $totalCost = $this->fromCents($totalCostCents);
-
-            $delivery = new FuelDelivery([
-                'company_id' => $companyId,
-                'station_id' => $station->id,
-                'supplier_id' => $supplier->id,
-                'storage_tank_id' => $tank->id,
-                'fuel_product_id' => $fuelProduct->id,
-                'reference' => 'FD-' . Str::uuid(),
-                'invoice_number' => $invoiceNumber,
-                'quantity_litres' => $this->fromMilliLitres(
-                    $quantityMilliLitres
-                ),
-                'unit_price' => $this->fromCents($unitPriceCents),
-                'total_cost' => $totalCost,
-                'delivered_at' => $data['delivered_at'],
-                'notes' => $data['notes'] ?? null,
+            throw ValidationException::withMessages([
+                'invoice_number' => 'This invoice number has already been recorded for this company.',
             ]);
-
-            $delivery->created_by = $createdBy->id;
-            $delivery->status = 'pending';
-            $delivery->save();
-
-            return $delivery->load([
-                'company:id,name',
-                'station:id,name,code',
-                'supplier:id,name,code',
-                'storageTank:id,name,code',
-                'fuelProduct:id,name,code',
-                'creator:id,name',
-            ]);
-        }, 3);
+        }
     }
 
     /**
@@ -210,10 +223,8 @@ class FuelDeliveryService
      *
      * Stock update, movement creation and delivery approval are atomic.
      */
-    public function approve(
-        FuelDelivery $fuelDelivery,
-        User $approvedBy
-    ): FuelDelivery {
+    public function approve(FuelDelivery $fuelDelivery, User $approvedBy): FuelDelivery
+    {
         if (! $approvedBy->can('deliveries.approve')) {
             abort(403, 'You are not authorized to approve fuel deliveries.');
         }
@@ -228,6 +239,12 @@ class FuelDeliveryService
             );
 
             $this->ensurePending($delivery);
+
+            if ($delivery->stockMovement()->exists()) {
+                throw ValidationException::withMessages([
+                    'stock_movement' => 'This delivery already has a linked stock movement and cannot be approved again.',
+                ]);
+            }
 
             // Revalidate the related records at approval time.
             $companyIsActive = Company::query()
@@ -329,9 +346,9 @@ class FuelDeliveryService
                 'quantity' => $quantity,
                 'quantity_before' => $quantityBefore,
                 'quantity_after' => $quantityAfter,
-                'reference' => 'FDM-' . Str::uuid(),
+                'reference' => 'FDM-'.Str::uuid(),
                 'description' => 'Fuel received from approved delivery '
-                    . $delivery->reference,
+                    .$delivery->reference,
                 'performed_by' => $approvedBy->id,
                 'approved_by' => $approvedBy->id,
                 'metadata' => [
@@ -526,8 +543,8 @@ class FuelDeliveryService
     private function fromMilliLitres(int $quantity): string
     {
         return intdiv($quantity, 1000)
-            . '.'
-            . str_pad(
+            .'.'
+            .str_pad(
                 (string) ($quantity % 1000),
                 3,
                 '0',
@@ -541,8 +558,8 @@ class FuelDeliveryService
     private function fromCents(int $amount): string
     {
         return intdiv($amount, 100)
-            . '.'
-            . str_pad(
+            .'.'
+            .str_pad(
                 (string) ($amount % 100),
                 2,
                 '0',

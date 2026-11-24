@@ -428,6 +428,49 @@ class FuelDeliveryApiTest extends TestCase
         $this->assertDatabaseCount('fuel_stock_movements', 1);
     }
 
+    public function test_delivery_with_existing_stock_movement_cannot_be_approved(): void
+    {
+        $delivery = $this->createDelivery();
+
+        // Simulate an inconsistent pending delivery that already has a movement.
+        $delivery->stockMovement()->create([
+            'company_id' => $delivery->company_id,
+            'station_id' => $delivery->station_id,
+            'storage_tank_id' => $delivery->storage_tank_id,
+            'fuel_product_id' => $delivery->fuel_product_id,
+            'movement_type' => 'delivery_in',
+            'quantity' => '500.500',
+            'quantity_before' => '1000.000',
+            'quantity_after' => '1500.500',
+            'reference' => 'FDM-TEST-EXISTING',
+            'description' => 'Existing delivery movement',
+            'performed_by' => $this->manager->id,
+            'approved_by' => $this->manager->id,
+            'metadata' => [
+                'delivery_reference' => $delivery->reference,
+            ],
+        ]);
+
+        $this->actingAs($this->manager, 'sanctum')
+            ->patchJson(
+                '/api/fuel-deliveries/' . $delivery->id . '/approve'
+             )
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('stock_movement');
+
+        $this->assertDatabaseHas('fuel_deliveries', [
+            'id' => $delivery->id,
+            'status' => 'pending',
+        ]);
+
+        $this->assertDatabaseHas('storage_tanks', [
+            'id' => $this->tank->id,
+            'current_quantity_litres' => '1000.000',
+        ]);
+
+        $this->assertDatabaseCount('fuel_stock_movements', 1);
+    }
+
     public function test_approval_that_exceeds_tank_capacity_is_rejected_atomically(): void
     {
         $this->tank->forceFill([
