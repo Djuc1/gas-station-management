@@ -1,18 +1,17 @@
 <?php
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CompanyController;
-use App\Http\Controllers\Api\StationController;
 use App\Http\Controllers\Api\EmployeeController;
-use App\Http\Controllers\Api\FuelProductController;
-use App\Http\Controllers\Api\StorageTankController;
-use App\Http\Controllers\Api\FuelStockMovementController;
-use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\FuelDeliveryController;
-
+use App\Http\Controllers\Api\FuelProductController;
+use App\Http\Controllers\Api\FuelStockMovementController;
+use App\Http\Controllers\Api\StationController;
+use App\Http\Controllers\Api\StorageTankController;
+use App\Http\Controllers\Api\SupplierController;
+use App\Http\Middleware\EnsureActiveUser;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -25,14 +24,13 @@ Route::prefix('auth')->group(function () {
         ->middleware('throttle:5,1');
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | Protected Routes
 |--------------------------------------------------------------------------
 */
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
@@ -48,7 +46,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
-
 
     /*
     |--------------------------------------------------------------------------
@@ -70,7 +67,6 @@ Route::middleware('auth:sanctum')->group(function () {
             ->whereNumber('company');
     });
 
-
     /*
     |--------------------------------------------------------------------------
     | Stations
@@ -90,7 +86,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/{station}', [StationController::class, 'update'])
             ->whereNumber('station');
     });
-
 
     /*
     |--------------------------------------------------------------------------
@@ -115,7 +110,6 @@ Route::middleware('auth:sanctum')->group(function () {
             ->whereNumber('employee');
     });
 
-
     /*
     |--------------------------------------------------------------------------
     | Fuel Products
@@ -136,7 +130,6 @@ Route::middleware('auth:sanctum')->group(function () {
             ->whereNumber('fuelProduct');
     });
 
-
     /*
     |--------------------------------------------------------------------------
     | Storage Tanks
@@ -156,7 +149,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/{storageTank}', [StorageTankController::class, 'update'])
             ->whereNumber('storageTank');
     });
-
 
     /*
     |--------------------------------------------------------------------------
@@ -186,7 +178,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/{supplier}/deactivate', 'deactivate')->whereNumber('supplier');
     });
 
-        /*
+    /*
     |--------------------------------------------------------------------------
     | Fuel Deliveries
     |--------------------------------------------------------------------------
