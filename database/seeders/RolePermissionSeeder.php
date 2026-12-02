@@ -41,6 +41,9 @@ class RolePermissionSeeder extends Seeder
             'pumps.view',
             'pumps.manage',
 
+            'nozzles.view',
+            'nozzles.manage',
+
             'fuel-prices.view',
             'fuel-prices.manage',
 
@@ -106,6 +109,8 @@ class RolePermissionSeeder extends Seeder
                 'tanks.view',
                 'tanks.manage',
                 'pumps.view',
+                'nozzles.view',
+                'nozzles.manage',
                 'pumps.manage',
                 'fuel-prices.view',
                 'fuel-prices.manage',
@@ -142,6 +147,7 @@ class RolePermissionSeeder extends Seeder
                 'suppliers.view',
                 'tanks.view',
                 'pumps.view',
+                'nozzles.view',
                 'fuel-prices.view',
                 'inventory.view',
                 'deliveries.view',
@@ -164,6 +170,7 @@ class RolePermissionSeeder extends Seeder
                 'dashboard.view',
                 'fuel-products.view',
                 'pumps.view',
+                'nozzles.view',
                 'sales.create',
                 'shifts.view',
                 'shifts.open',
