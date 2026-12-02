@@ -40,4 +40,14 @@ class Company extends Model
     {
         return $this->hasMany(FuelDelivery::class);
     }
+
+    public function pumps(): HasMany
+    {
+        return $this->hasMany(Pump::class);
+    }
+
+    public function nozzles(): HasMany
+    {
+        return $this->hasMany(Nozzle::class);
+    }
 }
