@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\FuelDeliveryController;
 use App\Http\Controllers\Api\FuelProductController;
 use App\Http\Controllers\Api\FuelStockMovementController;
+use App\Http\Controllers\Api\NozzleController;
+use App\Http\Controllers\Api\PumpController;
 use App\Http\Controllers\Api\StationController;
 use App\Http\Controllers\Api\StorageTankController;
 use App\Http\Controllers\Api\SupplierController;
@@ -148,6 +150,43 @@ Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function () 
 
         Route::patch('/{storageTank}', [StorageTankController::class, 'update'])
             ->whereNumber('storageTank');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pumps
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('pumps')->controller(PumpController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+
+        Route::get('/{pump}', 'show')
+            ->whereNumber('pump');
+
+        Route::put('/{pump}', 'update')
+            ->whereNumber('pump');
+
+        Route::patch('/{pump}', 'update')
+            ->whereNumber('pump');
+
+        Route::patch('/{pump}/deactivate', 'deactivate')
+            ->whereNumber('pump');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Nozzles
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('nozzles')->controller(NozzleController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+
+        Route::get('/{nozzle}', 'show')
+            ->whereNumber('nozzle');
     });
 
     /*
